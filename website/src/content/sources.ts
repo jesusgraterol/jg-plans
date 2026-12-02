@@ -39,7 +39,8 @@ export const EXAMPLES = [
   {
     id: 'criteria',
     label: 'Acceptance criteria',
-    description: 'Requirements with stable IDs, the milestones that deliver them, and progress.',
+    description:
+      'Active requirements, retired criteria with notes, and milestones with progress and optional sizes.',
     plan: 'examples/criteria/plan.md',
     milestones: 'examples/criteria/milestones.md',
   },

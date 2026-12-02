@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { COVERAGE_MARKER, coverageIds } from '../criteria/index.ts';
 import { planErrors } from '../errors/index.ts';
+import { MilestoneSizeSchema } from '../protocol/index.ts';
 
 import type {
   IMilestone,
@@ -13,6 +14,9 @@ import type {
   IHeadingSection,
 } from './types.ts';
 import { diagnostic, headingSections, readFrontmatter, sourceLocation } from './utilities.ts';
+
+// optional size marker in a milestone's marker block
+const SIZE_MARKER = '**Size:**';
 
 const markerFrom = (line: ISourceLine, prefix: string): IMarker | null => {
   const leading = line.text.length - line.text.trimStart().length;
@@ -144,6 +148,11 @@ export const parseMilestones = (source: string): IParsedMilestones => {
     const coverage = observedLines
       .map((line) => markerFrom(line, COVERAGE_MARKER))
       .filter((marker): marker is IMarker => marker !== null);
+    const sizes = observedLines
+      .map((line) => markerFrom(line, SIZE_MARKER))
+      .filter((marker): marker is IMarker => marker !== null);
+    const firstSize = sizes[0];
+    const size = firstSize && MilestoneSizeSchema.safeParse(firstSize.value);
     const entry: IMilestone = {
       ordinal,
       ordinalText: match[1]!,
@@ -158,6 +167,8 @@ export const parseMilestones = (source: string): IParsedMilestones => {
       idMarkers: identities,
       criteria: coverage[0] ? coverageIds(coverage[0]) : null,
       criteriaMarkers: coverage,
+      ...(firstSize ? { sizeMarkers: sizes } : {}),
+      ...(size?.success ? { size: size.data } : {}),
     };
     result.milestones.push(entry);
     const add = (code: string, message: string, marker?: IMarker): void => {
@@ -212,6 +223,27 @@ export const parseMilestones = (source: string): IParsedMilestones => {
       if (identity.lineStart !== statuses[0]?.lineEnd)
         add('MISPLACED_ID', 'The ID marker does not immediately follow the status line.', identity);
     }
+    const sizeAnchor = coverage[0] ?? identities[0] ?? statuses[0];
+    if (firstSize && firstSize.lineStart !== sizeAnchor?.lineEnd)
+      add(
+        'MISPLACED_MILESTONE_SIZE',
+        'The size marker does not immediately follow the coverage, ID, or status line.',
+        firstSize,
+      );
+    sizes.forEach((marker, index) => {
+      if (index > 0)
+        add('DUPLICATE_MILESTONE_SIZE', 'The milestone has multiple size markers.', marker);
+      const parsed = index === 0 ? size : MilestoneSizeSchema.safeParse(marker.value);
+      if (!parsed?.success)
+        result.diagnostics.push(
+          diagnostic(
+            'milestones',
+            'INVALID_MILESTONE_SIZE',
+            'The milestone size is not XS, S, M, L, or XL.',
+            sourceLocation(lines, marker.valueStart),
+          ),
+        );
+    });
   }
   if (!result.milestones.length)
     result.diagnostics.push(

@@ -403,3 +403,122 @@ describe('large plans near the 1 MiB inspection bound', () => {
     expect(result.diagnostics).toHaveLength(2 * count + 1);
   });
 });
+
+describe('retired criterion observations', () => {
+  it('retains source order, text, and a final free-text note apart from active criteria', () => {
+    const body = [
+      '- AC-01: Keep this.',
+      '  **Note:** part of the active requirement.',
+      '- AC-02 (cancelled): An earlier requirement',
+      '  with a continuation.',
+      '  **Note:** earlier note-like prose.',
+      '  **Note:** \tRemoved: keep  both spaces (AC-03). \t',
+      '1. AC-03\t(superseded): Another earlier requirement.',
+      '   **Note:** \t',
+      '',
+      '~~~',
+      '- AC-04 (cancelled): Ignore this fenced example.',
+      '~~~',
+    ].join('\n');
+    const parsed = parsePlan(plan02(body, 'delivered'));
+    const retired = parsed.retiredCriteria!;
+    expect(parsed.criteria.map(({ id, text }) => ({ id, text }))).toStrictEqual([
+      { id: 'AC-01', text: 'Keep this. **Note:** part of the active requirement.' },
+    ]);
+    expect(retired).toMatchObject([
+      {
+        id: 'AC-02',
+        status: 'cancelled',
+        text: 'An earlier requirement with a continuation. **Note:** earlier note-like prose.',
+        note: 'Removed: keep  both spaces (AC-03).',
+      },
+      { id: 'AC-03', status: 'superseded', text: 'Another earlier requirement.' },
+    ]);
+    expect(retired[1]).not.toHaveProperty('note');
+    expect(parsed.source.slice(retired[0]!.range.start, retired[0]!.range.end)).toContain(
+      '**Note:** \tRemoved: keep  both spaces (AC-03). \t',
+    );
+    const observed = observeCriteria(parsed);
+    expect(observed.criteria.map(({ id, progress }) => ({ id, progress }))).toStrictEqual([
+      { id: 'AC-01', progress: 'done' },
+    ]);
+    expect(observed.retiredCriteria).toStrictEqual(
+      retired.map(({ id, text, location, status, note }) => ({
+        id,
+        text,
+        location,
+        status,
+        ...(note === undefined ? {} : { note }),
+      })),
+    );
+  });
+
+  it('diagnoses invalid values at the qualifier and retains invalid retired IDs for inspection', () => {
+    const source = plan02(
+      '- AC-01: Work.\n- AC-02 (draft): A draft.\n- AC-01 (): Empty qualifier.\n' +
+        '- AC-04 (Cancelled): Wrong case.\n- AC-5 (cancelled):\n',
+    );
+    const plan = parsePlan(source);
+    const qualifiers = plan.diagnostics.filter(({ code }) => code === 'INVALID_CRITERION_STATUS');
+    expect(qualifiers.map(({ location }) => location?.column)).toStrictEqual([10, 10, 10]);
+    expect(qualifiers[0]!.location?.offset).toBe(source.indexOf('draft'));
+    expect(codes(plan.diagnostics)).toStrictEqual([
+      'INVALID_CRITERION_STATUS',
+      'INVALID_CRITERION_STATUS',
+      'INVALID_CRITERION_STATUS',
+      'INVALID_CRITERION_ID',
+      'EMPTY_CRITERION',
+    ]);
+    expect(plan.source).toBe(source);
+    expect(plan.retiredCriteria?.[0]).toMatchObject({ id: null, idText: 'AC-5' });
+    expect(observeCriteria(plan)).not.toHaveProperty('retiredCriteria');
+  });
+
+  it('keeps the earliest definition across both lists and diagnoses stale coverage', () => {
+    const plan = parsePlan(
+      plan02(
+        [
+          '- AC-01 (cancelled): Old.',
+          '- AC-01: Duplicate.',
+          '- AC-02: Kept.',
+          '- AC-02 (superseded): Duplicate.',
+        ].join('\n'),
+      ),
+    );
+    expect(codes(plan.diagnostics)).toStrictEqual(['DUPLICATE_CRITERION', 'DUPLICATE_CRITERION']);
+    const observed = observeCriteria(
+      plan,
+      parseMilestones(milestone(1, 'in progress', 'AC-01, AC-02, AC-03')),
+    );
+    expect(codes(observed.diagnostics)).toStrictEqual([
+      'RETIRED_CRITERION_COVERAGE',
+      'UNKNOWN_CRITERION',
+    ]);
+    expect(observed.criteria.map(({ id, progress }) => ({ id, progress }))).toStrictEqual([
+      { id: 'AC-02', progress: 'in progress' },
+    ]);
+    expect(observed.retiredCriteria?.map(({ id }) => id)).toStrictEqual(['AC-01']);
+  });
+
+  it('requires an active criterion and accepts older observations without the new fields', () => {
+    const plan = parsePlan(plan02('- AC-01 (superseded): Out of scope.'));
+    expect(codes(plan.diagnostics)).toStrictEqual(['NO_CRITERIA']);
+    expect(observeCriteria(plan).criteria).toStrictEqual([]);
+    const old = parsePlan(plan02('- AC-01: Work.'));
+    expect(old).not.toHaveProperty('retiredCriteria');
+    expect(observeCriteria(old)).not.toHaveProperty('retiredCriteria');
+  });
+
+  it('validates consumed retired status and notes through the existing input error', () => {
+    const parsed = parsePlan(plan02('- AC-01 (cancelled): Old.'));
+    for (const fields of [{ status: 'draft' }, { note: null }])
+      expectToThrowCode(
+        () =>
+          observeCriteria({
+            ...parsed,
+            retiredCriteria: [{ ...parsed.retiredCriteria![0], ...fields }],
+          } as IParsedPlan),
+        ERRORS.INVALID_INPUT,
+      );
+  });
+});

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — criterion retirement and milestone size
+
+- Add optional cancelled and superseded criteria with free-text notes to provisional protocol 0.2. CLI schema 3 and active progress retain their existing fields.
+- Reserve the `AC-NN (status):` qualifier and the final indented `**Note:**` marker on retired criteria. Older readers omit marked criteria, and milestone coverage names only active criteria.
+- Add optional milestone sizes `XS`, `S`, `M`, `L`, and `XL`. The `**Size:**` marker is reserved throughout unfenced milestone content and placement is checked separately. Older readers treat the marker as prose.
+
+## 0.6.3 — package qualification tooling
+
+- Use the shared npm archive checker and isolated packed consumer for release verification. Protocol 0.2 and CLI schema 3 remain unchanged.
+
 ## 0.6.2 — documentation navigation
 
 - Route the package overview to canonical development, protocol and integration documentation. Keep protocol 0.2 and CLI schema 3 unchanged.

@@ -226,3 +226,76 @@ describe('built milestone parser', () => {
     expect(result.diagnostics.filter((item) => item.code === 'AMBIGUOUS_OVERVIEW')).toHaveLength(2);
   });
 });
+
+describe('milestone size observations', () => {
+  it.each([
+    ['XS', ''],
+    ['S', '**Milestone ID:** ' + id + '\r\n'],
+    ['M', '**Acceptance criteria:** AC-01\r\n'],
+    ['L', '**Milestone ID:** ' + id + '\r\n**Acceptance criteria:** AC-01\r\n'],
+    ['XL', ''],
+  ])('observes %s in its marker slot after %j', (size, preceding) => {
+    const source =
+      '## Milestone 1: Work\r\n**Status:** pending\r\n' +
+      preceding +
+      '**Size:** \t' +
+      size +
+      '  \r\n';
+    const result = parseMilestones(source);
+    const [entry] = result.milestones;
+    expect(result.diagnostics).toStrictEqual([]);
+    expect(entry!.size).toBe(size);
+    expect(entry!.sizeMarkers).toHaveLength(1);
+    const [marker] = entry!.sizeMarkers!;
+    expect(source.slice(marker!.valueStart, marker!.valueEnd)).toBe(size);
+    expect(result.source).toBe(source);
+  });
+
+  it('ignores size markers outside milestone headings and inside fenced code', () => {
+    const source = [
+      '---',
+      'example: |',
+      '  **Size:** XL',
+      '---',
+      '**Size:** XS',
+      '## Milestone 1: Work',
+      '**Status:** pending',
+      '~~~markdown',
+      '**Size:** M',
+      '~~~',
+    ].join('\n');
+    const parsed = parseMilestones(source);
+    expect(parsed.diagnostics).toStrictEqual([]);
+    expect(parsed.milestones[0]).not.toHaveProperty('size');
+    expect(parsed.milestones[0]).not.toHaveProperty('sizeMarkers');
+  });
+
+  it('retains the first valid size even when it is misplaced and another marker follows it', () => {
+    const source =
+      '## Milestone 1: Work\n**Status:** pending\n\nBody text.\n**Size:** S\n**Size:** XL\n';
+    const result = parseMilestones(source);
+    expect(result.milestones[0]!.size).toBe('S');
+    expect(result.milestones[0]!.sizeMarkers?.map(({ value }) => value)).toStrictEqual(['S', 'XL']);
+    expect(result.diagnostics.map(({ code, location }) => [code, location?.line])).toStrictEqual([
+      ['MISPLACED_MILESTONE_SIZE', 5],
+      ['DUPLICATE_MILESTONE_SIZE', 6],
+    ]);
+  });
+
+  it.each(['', 'm', 'XXL'])('preserves an invalid first size %j and its value position', (size) => {
+    const source = '## Milestone 1: Work\n**Status:** pending\n**Size:** ' + size + '\n**Size:** M';
+    const { milestones, diagnostics } = parseMilestones(source);
+    expect(milestones[0]).not.toHaveProperty('size');
+    expect(milestones[0]!.sizeMarkers?.map(({ value }) => value)).toStrictEqual([size, 'M']);
+    expect(
+      diagnostics.map(({ code, location }) => ({
+        code,
+        line: location?.line,
+        column: location?.column,
+      })),
+    ).toStrictEqual([
+      { code: 'INVALID_MILESTONE_SIZE', line: 3, column: 11 },
+      { code: 'DUPLICATE_MILESTONE_SIZE', line: 4, column: 1 },
+    ]);
+  });
+});

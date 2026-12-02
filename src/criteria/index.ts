@@ -1,5 +1,11 @@
 // types
-export type { ICriteriaObservation, ICriterion, ICriterionCoverage } from './types.ts';
+export type {
+  ICriteriaObservation,
+  ICriterion,
+  ICriterionCoverage,
+  IRetiredCriterion,
+  IRetiredCriterionDefinition,
+} from './types.ts';
 
 // constants (package-private)
 export { COVERAGE_MARKER } from './constants.ts';

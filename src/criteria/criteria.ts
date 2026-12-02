@@ -12,6 +12,7 @@ import { diagnostic, sourceLocation } from '../documents/utilities.ts';
 import { planErrors } from '../errors/index.ts';
 import {
   CriterionIdSchema,
+  CriterionRetirementStatusSchema,
   ProgressSchema,
   ProtocolVersionSchema,
   SourceLocationSchema,
@@ -19,20 +20,41 @@ import {
   type IProgress,
 } from '../protocol/index.ts';
 
-import { DEFINITION_PATTERN, HEADING_PATTERN, LIST_ITEM_PATTERN } from './constants.ts';
-import type { ICriteriaObservation, ICriterion, ICriterionCoverage } from './types.ts';
+import {
+  DEFINITION_PATTERN,
+  HEADING_PATTERN,
+  LIST_ITEM_PATTERN,
+  QUALIFIED_DEFINITION_PATTERN,
+  RETIREMENT_NOTE_MARKER,
+} from './constants.ts';
+import type {
+  ICriteriaObservation,
+  ICriterion,
+  ICriterionCoverage,
+  IRetiredCriterion,
+  IRetiredCriterionDefinition,
+} from './types.ts';
+
+// fields common to the active and retired definitions consumed by observation
+const ObservedCriterionSchema = z.looseObject({
+  id: CriterionIdSchema.nullable(),
+  text: z.string(),
+  location: SourceLocationSchema,
+});
 
 // the parsed fields cross-document observation relies on; other fields stay unchecked
 const ObservedPlanSchema = z.looseObject({
   protocol: ProtocolVersionSchema,
   metadata: z.looseObject({ status: z.string().optional() }),
-  criteria: z.array(
-    z.looseObject({
-      id: CriterionIdSchema.nullable(),
-      text: z.string(),
-      location: SourceLocationSchema,
-    }),
-  ),
+  criteria: z.array(ObservedCriterionSchema),
+  retiredCriteria: z
+    .array(
+      ObservedCriterionSchema.extend({
+        status: CriterionRetirementStatusSchema,
+        note: z.string().exactOptional(),
+      }),
+    )
+    .exactOptional(),
 });
 
 // marker values and source positions consumed by coverage diagnostics
@@ -79,20 +101,39 @@ const coverageTokens = (marker: IMarker): string[] =>
 /**
  * Observe criterion definitions in plan lines that are outside fenced code and frontmatter.
  * @param lines Source lines with fence and frontmatter observations.
- * @returns Every attempted definition in source order, including invalid IDs.
+ * @returns Definitions in source order, including invalid IDs, and any qualifier diagnostics.
  */
-export const readCriteria = (lines: ISourceLine[]): ICriterion[] => {
-  const criteria: ICriterion[] = [];
+export const readCriteria = (
+  lines: ISourceLine[],
+): { definitions: (ICriterion | IRetiredCriterionDefinition)[]; diagnostics: IDiagnostic[] } => {
+  const definitions: (ICriterion | IRetiredCriterionDefinition)[] = [];
+  const diagnostics: IDiagnostic[] = [];
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
     if (line.fenced) continue;
     const bom = line.start === 0 && line.text.startsWith('\uFEFF') ? 1 : 0;
     const text = line.text.slice(bom);
-    const match = DEFINITION_PATTERN.exec(text);
+    const qualified = QUALIFIED_DEFINITION_PATTERN.exec(text);
+    const match = qualified ?? DEFINITION_PATTERN.exec(text);
     if (!match) continue;
     const indent = match[1]!.length;
     const idText = match[2]!;
-    const parts = [match[3]!.trim()];
+    const idOffset = text.indexOf(idText);
+    const lineOffset = line.start + bom;
+    const retirement = qualified ? CriterionRetirementStatusSchema.safeParse(qualified[3]) : null;
+    if (retirement && !retirement.success) {
+      const qualifierOffset = text.indexOf('(', idOffset + idText.length) + 1;
+      diagnostics.push(
+        diagnostic(
+          'plan',
+          'INVALID_CRITERION_STATUS',
+          'The criterion status is not cancelled or superseded.',
+          sourceLocation(lines, lineOffset + qualifierOffset),
+        ),
+      );
+      continue;
+    }
+    const parts = [qualified ? qualified[4]! : match[3]!];
     let end = line.end;
     // index-based so each continuation scan stops early instead of copying the remaining lines
     for (let position = index + 1; position < lines.length; position++) {
@@ -105,18 +146,37 @@ export const readCriteria = (lines: ISourceLine[]): ICriterion[] => {
         indentation(next.text) <= indent
       )
         break;
-      parts.push(next.text.trim());
+      parts.push(next.text);
       end = next.end;
     }
-    criteria.push({
+    let note: string | undefined;
+    if (retirement?.success && parts.length > 1) {
+      const lastLine = parts.at(-1)!.replace(/^[ \t]+/, '');
+      if (lastLine.startsWith(RETIREMENT_NOTE_MARKER)) {
+        const noteText = lastLine
+          .slice(RETIREMENT_NOTE_MARKER.length)
+          .replace(/^[ \t]+|[ \t]+$/g, '');
+        if (noteText.trim()) note = noteText;
+        parts.pop();
+      }
+    }
+    const definition: ICriterion = {
       id: isCriterionId(idText) ? idText : null,
       idText,
-      text: parts.filter(Boolean).join(' '),
-      location: sourceLocation(lines, line.start + bom + text.indexOf(idText)),
-      range: { start: line.start + bom, end },
-    });
+      text: parts
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(' '),
+      location: sourceLocation(lines, lineOffset + idOffset),
+      range: { start: lineOffset, end },
+    };
+    definitions.push(
+      retirement?.success
+        ? { ...definition, status: retirement.data, ...(note === undefined ? {} : { note }) }
+        : definition,
+    );
   }
-  return criteria;
+  return { definitions, diagnostics };
 };
 
 /**
@@ -124,9 +184,12 @@ export const readCriteria = (lines: ISourceLine[]): ICriterion[] => {
  * @param criteria Definitions in source order.
  * @returns Plan diagnostics in source order.
  */
-export const checkDefinitions = (criteria: ICriterion[]): IDiagnostic[] => {
+export const checkDefinitions = (
+  criteria: (ICriterion | IRetiredCriterionDefinition)[],
+): IDiagnostic[] => {
   const diagnostics: IDiagnostic[] = [];
   const seen = new Set<string>();
+  let hasActive = false;
   for (const criterion of criteria) {
     if (criterion.id === null)
       diagnostics.push(
@@ -146,15 +209,22 @@ export const checkDefinitions = (criteria: ICriterion[]): IDiagnostic[] => {
           criterion.location,
         ),
       );
-    else seen.add(criterion.id);
+    else {
+      seen.add(criterion.id);
+      if (!('status' in criterion)) hasActive = true;
+    }
     if (!criterion.text)
       diagnostics.push(
         diagnostic('plan', 'EMPTY_CRITERION', 'The criterion has no text.', criterion.location),
       );
   }
-  if (!seen.size)
+  if (!hasActive)
     diagnostics.unshift(
-      diagnostic('plan', 'NO_CRITERIA', 'A protocol 0.2 plan defines no acceptance criterion.'),
+      diagnostic(
+        'plan',
+        'NO_CRITERIA',
+        'A protocol 0.2 plan defines no active acceptance criterion.',
+      ),
     );
   return diagnostics;
 };
@@ -179,7 +249,11 @@ const progressOf = (statuses: (string | null)[]): IProgress | null => {
 };
 
 /** Coverage-line diagnostics for one milestone of a 0.2 plan. */
-const checkCoverage = (milestone: IMilestone, defined: Set<string>): IDiagnostic[] => {
+const checkCoverage = (
+  milestone: IMilestone,
+  definitions: ReadonlyMap<string, ICriterion>,
+  retired: ReadonlyMap<string, IRetiredCriterionDefinition>,
+): IDiagnostic[] => {
   const diagnostics: IDiagnostic[] = [];
   const add = (code: string, message: string, marker: IMarker): void => {
     diagnostics.push(diagnostic('milestones', code, message, marker.location));
@@ -194,13 +268,16 @@ const checkCoverage = (milestone: IMilestone, defined: Set<string>): IDiagnostic
         'The coverage line must list valid criterion IDs without repeats.',
         marker,
       );
-    for (const id of new Set(tokens.filter(isCriterionId)))
-      if (!defined.has(id))
+    for (const id of new Set(tokens.filter(isCriterionId))) {
+      if (retired.has(id))
+        add('RETIRED_CRITERION_COVERAGE', 'The coverage line names a retired criterion.', marker);
+      else if (!definitions.has(id))
         add(
           'UNKNOWN_CRITERION',
           'The coverage line names a criterion the plan does not define.',
           marker,
         );
+    }
   });
   const first = milestone.criteriaMarkers[0];
   const anchor = milestone.idMarkers[0] ?? milestone.statusMarkers[0];
@@ -214,11 +291,24 @@ const checkCoverage = (milestone: IMilestone, defined: Set<string>): IDiagnostic
 };
 
 /**
+ * Index the first valid definition of each ID without changing the input order.
+ * @param criteria One list of parsed definitions.
+ * @returns Definitions keyed by valid criterion ID.
+ */
+const firstDefinitions = <T extends ICriterion>(criteria: T[]): Map<string, T> => {
+  const definitions = new Map<string, T>();
+  for (const criterion of criteria)
+    if (criterion.id !== null && !definitions.has(criterion.id))
+      definitions.set(criterion.id, criterion);
+  return definitions;
+};
+
+/**
  * Observe criteria across a plan and its optional milestones: coverage, derived progress, and
  * current-protocol diagnostics. Progress describes work, not proof.
  * @param plan A parsed plan.
  * @param milestones Parsed milestones; omit when milestones.md is absent.
- * @returns Valid criteria in definition order, with coverage, progress, and diagnostics.
+ * @returns Valid active and retired criteria in definition order, with active coverage and progress.
  * @throws
  * - JG_PLANS_INVALID_INPUT: Invalid jg-plans input
  */
@@ -232,12 +322,16 @@ export const observeCriteria = (
   )
     throw planErrors.create('invalidInput');
   const diagnostics: IDiagnostic[] = [];
-  const definitions = new Map<string, ICriterion>();
-  for (const criterion of plan.criteria)
-    if (criterion.id !== null && !definitions.has(criterion.id))
-      definitions.set(criterion.id, criterion);
-  const defined = new Set(definitions.keys());
-  const covering = new Map<string, IMilestone[]>([...defined].map((id) => [id, []]));
+  const definitions = firstDefinitions(plan.criteria);
+  const retired = firstDefinitions(plan.retiredCriteria ?? []);
+  // only the first definition in the source supplies progress or retirement
+  for (const [id, criterion] of retired) {
+    const active = definitions.get(id);
+    if (!active) continue;
+    if (criterion.location.offset < active.location.offset) definitions.delete(id);
+    else retired.delete(id);
+  }
+  const covering = new Map<string, IMilestone[]>([...definitions.keys()].map((id) => [id, []]));
   for (const milestone of milestones?.milestones ?? []) {
     if (milestone.status !== null && !isProgress(milestone.status))
       diagnostics.push(
@@ -248,7 +342,7 @@ export const observeCriteria = (
           milestone.statusMarkers[0]?.location ?? milestone.location,
         ),
       );
-    for (const item of checkCoverage(milestone, defined)) diagnostics.push(item);
+    for (const item of checkCoverage(milestone, definitions, retired)) diagnostics.push(item);
     for (const id of milestone.criteria ?? []) covering.get(id)?.push(milestone);
   }
   const criteria = [...definitions.values()].map((criterion): ICriterionCoverage => {
@@ -275,5 +369,20 @@ export const observeCriteria = (
           : progressOf(covered.map((milestone) => milestone.status)),
     };
   });
-  return { protocol: plan.protocol, criteria, diagnostics };
+  const retiredCriteria: IRetiredCriterion[] = Array.from(
+    retired,
+    ([id, { text, location, status, note }]) => ({
+      id,
+      text,
+      location,
+      status,
+      ...(note === undefined ? {} : { note }),
+    }),
+  );
+  return {
+    protocol: plan.protocol,
+    criteria,
+    ...(retiredCriteria.length ? { retiredCriteria } : {}),
+    diagnostics,
+  };
 };

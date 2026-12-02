@@ -2,6 +2,7 @@
 **Status:** done
 **Milestone ID:** 3c7a2f1e-9b4d-4e8a-a6f2-1d5c7e9b0a34
 **Acceptance criteria:** AC-01
+**Size:** M
 
 Add the explanation to the empty results view. Review it in both themes.
 
