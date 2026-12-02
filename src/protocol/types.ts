@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  CRITERION_RETIREMENT_STATUS_VALUES,
   PLAN_STATUS_VALUES,
   PRIORITY_VALUES,
   PROGRESS_VALUES,
@@ -11,6 +12,11 @@ const NonblankStringSchema = z.string().refine((value) => value.trim().length > 
 
 // a valid criterion ID: AC-01 to AC-99, then AC-100 and up without extra leading zeros
 export const CriterionIdSchema = z.string().regex(/^AC-(?:0[1-9]|[1-9]\d+)$/);
+
+// an explicitly retired criterion's disposition
+export const CriterionRetirementStatusSchema = z.enum(CRITERION_RETIREMENT_STATUS_VALUES);
+
+export type ICriterionRetirementStatus = z.infer<typeof CriterionRetirementStatusSchema>;
 
 // the shared progress vocabulary of protocol 0.2
 export const ProgressSchema = z.enum(PROGRESS_VALUES);

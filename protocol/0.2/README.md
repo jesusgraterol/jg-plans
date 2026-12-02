@@ -94,7 +94,7 @@ Protocol versions are independent of npm package versions.
 
 Keep the body ordinary Markdown. Use the context a task needs: objective, scope, decisions, approach, validation, risks, and acceptance criteria. Small plans can be short. No fixed heading inventory is required.
 
-A 0.2 plan defines at least one acceptance criterion, as described next. Everything else in the body stays free-form.
+A 0.2 plan defines at least one active acceptance criterion, as described next. Everything else in the body stays free-form.
 
 Do not infer that a plan was approved from a status, revision, directory, timestamp, or missing text. Approval and execution remain application/workflow concerns.
 
@@ -115,11 +115,23 @@ A criterion definition is one line of the plan.md body, outside fenced code, mad
 1. up to three spaces of indentation;
 2. a list marker: `-`, `*`, `+`, or one to nine digits followed by `.` or `)`;
 3. one or more spaces or tabs;
-4. an ID that begins with `AC-`, followed by a colon.
+4. an ID that begins with `AC-`, followed by a colon or a retirement qualifier and colon.
 
 Valid IDs are `AC-01` to `AC-99`, then `AC-100` and up, without extra leading zeros. `AC-1` and `AC-001` are definitions with an invalid ID. Lowercase `ac-01` does not begin a definition.
 
 The criterion's text is the rest of its line after the colon, plus each following line that is indented further than the list marker and is not blank, fenced, a heading, or another list item. Each line is trimmed and the lines are joined with single spaces, so the second criterion above reads "The empty state offers one next action, such as clearing the active filters."
+
+An author can retain a criterion that leaves scope with a `cancelled` or `superseded` qualifier. Deleting the criterion remains valid.
+
+```markdown
+- AC-03 (cancelled): Offer a video walkthrough.
+- AC-04 (superseded): Offer a link to reset the search.
+  **Note:** replaced by AC-02
+```
+
+Preferred writers use one space before the opening parenthesis. Readers accept one or more spaces or tabs there and require the colon directly after the closing parenthesis. The contents of the non-nested parentheses must be an exact, case-sensitive status. An optional note uses `**Note:**` at the start of the final indented continuation line, after the original text and any ordinary continuations. It is a single line of free text. Readers trim leading and trailing spaces and tabs, keep internal text literal, and treat blank notes as absent. Occurrences on active criteria remain ordinary continuation text.
+
+The exact qualifier form and the final note marker on retired criteria are reserved in provisional 0.2. Older readers treat qualifier lines as ordinary Markdown and omit those IDs from their criterion lists. A mixed plan remains conforming on those readers when at least one active criterion remains and milestone coverage names only active IDs.
 
 Definitions can appear under any heading and in any language:
 
@@ -169,15 +181,15 @@ A milestone lists the criteria it delivers in one coverage line, `**Acceptance c
 
 - The value is a comma-separated list of valid IDs, without repeats.
 - A milestone that delivers no criterion omits the line.
-- When milestones.md exists, every criterion appears on at least one coverage line. A criterion may appear on several.
-- Without milestones.md, the whole plan covers every criterion.
+- When milestones.md exists, every active criterion appears on at least one coverage line and may appear on several. Remove retired IDs from all coverage lines and omit a line when that leaves it empty.
+- Without milestones.md, the whole plan covers every active criterion.
 - Coverage lines inside fenced code are ignored, like other markers.
 
 A coverage line written directly after the status line stays correctly placed when a writer later inserts the ID line between them, as the reference library does when it assigns missing IDs.
 
 ## Criterion progress
 
-Readers derive each criterion's progress, so every consumer shows the same value:
+Readers derive progress for active criteria. Retired criteria have no progress or milestones.
 
 - Without milestones.md, a criterion's progress is the plan's status, with `delivered` observed as `done`.
 - With milestones.md, it is `done` when every milestone that covers it is done, `in progress` when at least one of them is in progress or done, and `pending` otherwise.
@@ -194,7 +206,7 @@ Readers derive each criterion's progress, so every consumer shows the same value
 
 Progress reports the state of the work. It is not evidence that the criterion is met, and it grants no approval.
 
-Only valid IDs take part in coverage and progress. When an ID is defined more than once, the first definition counts.
+Only valid active IDs take part in coverage and progress. When an ID is defined more than once across active and retired criteria, the first definition counts.
 
 ## Error code overlaps
 
@@ -208,23 +220,25 @@ An overlap is advisory. Choosing other codes, or deciding that plans may share a
 
 Readers retain metadata/framing, YAML, encoding, milestone structure, and overview diagnostics. The following current-protocol rules also apply, including to unversioned plans. Each is an error. Messages describe the issue without quoting document text.
 
-| Code                      | Document           | Reported when                                                                                      |
-| ------------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
-| NO_CRITERIA               | plan               | The plan defines no criterion.                                                                     |
-| INVALID_CRITERION_ID      | plan               | A definition's ID is not valid, such as `AC-1` or `AC-001`.                                        |
-| DUPLICATE_CRITERION       | plan               | An ID is defined more than once; reported at each later definition.                                |
-| EMPTY_CRITERION           | plan               | A definition has no text.                                                                          |
-| INVALID_STATUS            | plan or milestones | A plan status is outside its four values, or a milestone status outside its three progress values. |
-| INVALID_CRITERIA_MARKER   | milestones         | A coverage line is empty, names an invalid ID, or repeats an ID.                                   |
-| DUPLICATE_CRITERIA_MARKER | milestones         | A milestone has more than one coverage line.                                                       |
-| MISPLACED_CRITERIA_MARKER | milestones         | A coverage line is not directly after the ID line, or the status line.                             |
-| UNKNOWN_CRITERION         | milestones         | A coverage line names an ID the plan doesn't define.                                               |
-| UNASSIGNED_CRITERION      | plan               | milestones.md exists and no milestone covers the criterion.                                        |
-| INVALID_DELIVERY          | plan               | Delivery is malformed or does not match declared repositories.                                     |
-| INVALID_PRIORITY          | plan               | The `priority` field is not `low`, `medium`, `high`, or `hotfix`.                                  |
-| INVALID_REPOSITORIES      | plan               | The `repositories` field is not a nonempty list of unique identifiers.                             |
-| INVALID_ERROR_CODES       | plan               | The `error_codes` field is not a list of valid entries.                                            |
-| UNSUPPORTED_PROTOCOL      | plan               | An explicit string protocol version is unsupported.                                                |
+| Code                       | Document           | Reported when                                                                                      |
+| -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
+| NO_CRITERIA                | plan               | The plan defines no active criterion.                                                              |
+| INVALID_CRITERION_STATUS   | plan               | A supplied qualifier is neither `cancelled` nor `superseded`.                                      |
+| INVALID_CRITERION_ID       | plan               | A definition's ID is not valid, such as `AC-1` or `AC-001`.                                        |
+| DUPLICATE_CRITERION        | plan               | An ID is defined more than once; reported at each later definition.                                |
+| EMPTY_CRITERION            | plan               | A definition has no text.                                                                          |
+| INVALID_STATUS             | plan or milestones | A plan status is outside its four values, or a milestone status outside its three progress values. |
+| INVALID_CRITERIA_MARKER    | milestones         | A coverage line is empty, names an invalid ID, or repeats an ID.                                   |
+| DUPLICATE_CRITERIA_MARKER  | milestones         | A milestone has more than one coverage line.                                                       |
+| MISPLACED_CRITERIA_MARKER  | milestones         | A coverage line is not directly after the ID line, or the status line.                             |
+| RETIRED_CRITERION_COVERAGE | milestones         | A coverage line names a retired criterion.                                                         |
+| UNKNOWN_CRITERION          | milestones         | A coverage line names an ID the plan doesn't define.                                               |
+| UNASSIGNED_CRITERION       | plan               | milestones.md exists and no milestone covers the criterion.                                        |
+| INVALID_DELIVERY           | plan               | Delivery is malformed or does not match declared repositories.                                     |
+| INVALID_PRIORITY           | plan               | The `priority` field is not `low`, `medium`, `high`, or `hotfix`.                                  |
+| INVALID_REPOSITORIES       | plan               | The `repositories` field is not a nonempty list of unique identifiers.                             |
+| INVALID_ERROR_CODES        | plan               | The `error_codes` field is not a list of valid entries.                                            |
+| UNSUPPORTED_PROTOCOL       | plan               | An explicit string protocol version is unsupported.                                                |
 
 Each diagnostic points at the line it concerns: the definition, the coverage line, the status field or marker, or the value of the optional field. A check of plan.md alone reports the plan rules. The milestone and coverage rules need both documents. An explicit check fails on any of these errors; inspection reports them without failing.
 

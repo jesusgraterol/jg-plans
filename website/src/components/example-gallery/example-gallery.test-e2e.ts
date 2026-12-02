@@ -54,7 +54,7 @@ test('complete parser results copy every field across the gallery and API overvi
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  for (const width of [320, 1440]) {
+  for (const width of [320, 768, 1440]) {
     test(`${colorScheme} ${width}px: switch examples with keyboard and preserve focus`, async ({
       page,
     }, testInfo) => {
@@ -117,6 +117,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(orphan.getByRole('list', { name: 'Observed milestone progress' })).toContainText(
         '3. Check the remaining action',
       );
+      await tabs.getByRole('tab', { name: 'Acceptance criteria', exact: true }).click();
+      const criteria = page.getByRole('tabpanel', { name: 'Acceptance criteria', exact: true });
+      const plan = criteria.getByRole('tabpanel', { name: 'plan.md', exact: true });
+      const markdown = plan.getByRole('region', { name: 'plan.md source', exact: true });
+      const observation = plan.getByRole('region', {
+        name: 'Structured observation source',
+        exact: true,
+      });
+      await expect(markdown).toContainText('AC-05 (cancelled)');
+      await expect(markdown).toContainText('replaced by AC-02');
+      await expect(observation).toContainText('"retiredCriteria"');
+      await expect(observation).toContainText('"note": "replaced by AC-02"');
       await expectNoHorizontalOverflow(page);
       expect(
         (

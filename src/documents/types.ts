@@ -1,4 +1,4 @@
-import type { ICriterion } from '../criteria/index.ts';
+import type { ICriterion, IRetiredCriterionDefinition } from '../criteria/index.ts';
 import type {
   IDiagnostic,
   IPlanMetadata,
@@ -39,6 +39,7 @@ export type IParsedPlan = {
   // the interpretation used, even when an explicit declaration is unsupported
   protocol: IProtocolVersion;
   criteria: ICriterion[];
+  retiredCriteria?: IRetiredCriterionDefinition[];
   diagnostics: IDiagnostic[];
 };
 

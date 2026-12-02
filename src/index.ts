@@ -14,7 +14,13 @@ export type {
 export { observeCriteria } from './criteria/index.ts';
 export { findErrorCodeOverlaps } from './overlaps/index.ts';
 export type { IErrorCodeOverlap, IOverlapPlanReference, IOverlapPlan } from './overlaps/index.ts';
-export type { ICriteriaObservation, ICriterion, ICriterionCoverage } from './criteria/index.ts';
+export type {
+  ICriteriaObservation,
+  ICriterion,
+  ICriterionCoverage,
+  IRetiredCriterion,
+  IRetiredCriterionDefinition,
+} from './criteria/index.ts';
 export { ERRORS } from './errors/index.ts';
 export { inspectPlan } from './files/index.ts';
 export {
@@ -34,12 +40,14 @@ export type {
   IRemoveMilestonesResult,
 } from './files/index.ts';
 export {
+  CRITERION_RETIREMENT_STATUS_VALUES,
   PRIORITY_VALUES,
   PROGRESS_VALUES,
   PLAN_STATUS_VALUES,
   PROTOCOL_VERSION,
   PROTOCOL_VERSIONS,
   CriterionIdSchema,
+  CriterionRetirementStatusSchema,
   DiagnosticSchema,
   ErrorCodeSchema,
   ErrorCodeDeclarationSchema,
@@ -59,6 +67,7 @@ export {
   SourceLocationSchema,
 } from './protocol/index.ts';
 export type {
+  ICriterionRetirementStatus,
   IDiagnostic,
   IErrorCode,
   IErrorCodeDeclaration,

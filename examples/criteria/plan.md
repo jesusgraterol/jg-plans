@@ -21,6 +21,9 @@ Explain empty search results and give people a useful next action. Milestone 1 d
 - AC-02: The empty state offers one next action,
   such as clearing the active filters.
 - AC-03: The explanation and the action work with a keyboard and a screen reader.
+- AC-05 (cancelled): Notify the search team about every empty result.
+- AC-06 (superseded): Show a separate link to reset the search.
+  **Note:** replaced by AC-02
 
 ## Notes for reviewers
 

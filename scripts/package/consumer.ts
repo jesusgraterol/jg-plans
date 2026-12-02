@@ -150,11 +150,15 @@ export const verifyPackedConsumer = async (
       assert.equal(plans.PROTOCOL_VERSION, '0.2');
       assert.deepEqual(plans.PROTOCOL_VERSIONS, ['0.2']);
       assert.equal(plans.parsePlan('---\\nid: 1792612920_search-feedback-criteria\\n---').name, 'search-feedback-criteria');
-      assert.deepEqual(Object.keys(plans).sort(), ['CreatePlanOptionsSchema','CriterionIdSchema','DeliverySchema','DeliveryMetadataSchema','PlanStatusSchema','PLAN_STATUS_VALUES','DiagnosticSchema','ERRORS','ErrorCodeDeclarationSchema','ErrorCodeSchema','InspectPlanOptionsSchema','MilestoneSelectorSchema','MilestoneSetSchema','PRIORITY_VALUES','PROGRESS_VALUES','PROTOCOL_VERSION','PROTOCOL_VERSIONS','ProgressSchema','ProtocolVersionSchema','PlanDocumentsSchema','PlanDocumentWriteSchema','RemoveMilestonesSchema','PlanFingerprintOptionsSchema','PlanFingerprintSchema','PlanMetadataSchema','PlanSetSchema','PlanUpdateSchema','PrioritySchema','ReadOptionsSchema','RepositoryIdSchema','SourceLocationSchema','checkPlan','createPlan','fingerprintPlan','findErrorCodeOverlaps','inspectPlan','observeCriteria','parseMilestones','parsePlan','updatePlan','preparePlanUpdate','preparePlanDocumentWrite','writePlanDocument','removeMilestones','withPlanDocumentLocks'].sort());
+      assert.deepEqual(Object.keys(plans).sort(), ['CreatePlanOptionsSchema','CRITERION_RETIREMENT_STATUS_VALUES','CriterionRetirementStatusSchema','CriterionIdSchema','DeliverySchema','DeliveryMetadataSchema','PlanStatusSchema','PLAN_STATUS_VALUES','DiagnosticSchema','ERRORS','ErrorCodeDeclarationSchema','ErrorCodeSchema','InspectPlanOptionsSchema','MilestoneSelectorSchema','MilestoneSetSchema','PRIORITY_VALUES','PROGRESS_VALUES','PROTOCOL_VERSION','PROTOCOL_VERSIONS','ProgressSchema','ProtocolVersionSchema','PlanDocumentsSchema','PlanDocumentWriteSchema','RemoveMilestonesSchema','PlanFingerprintOptionsSchema','PlanFingerprintSchema','PlanMetadataSchema','PlanSetSchema','PlanUpdateSchema','PrioritySchema','ReadOptionsSchema','RepositoryIdSchema','SourceLocationSchema','checkPlan','createPlan','fingerprintPlan','findErrorCodeOverlaps','inspectPlan','observeCriteria','parseMilestones','parsePlan','updatePlan','preparePlanUpdate','preparePlanDocumentWrite','writePlanDocument','removeMilestones','withPlanDocumentLocks'].sort());
       assert.equal(plans.parsePlan('# Useful document').body, '# Useful document');
       assert.match(plans.fingerprintPlan('# Work').sha256, /^[a-f0-9]{64}$/);
       assert.equal(plans.parseMilestones('## Milestone 1: Work\\n**Status:** custom').milestones[0].status, 'custom');
       assert.equal(plans.observeCriteria(plans.parsePlan('---\\nprotocol: "0.2"\\n---\\n- AC-01: Done.')).criteria[0].id, 'AC-01');
+      const retired = plans.observeCriteria(plans.parsePlan('- AC-01: Work.\\n- AC-02 (superseded): Earlier.\\n  **Note:** replaced by AC-01\\n'));
+      assert.deepEqual(retired.criteria.map(({id}) => id), ['AC-01']);
+      assert.equal(retired.retiredCriteria[0].status, 'superseded');
+      assert.equal(retired.retiredCriteria[0].note, 'replaced by AC-01');
       assert.equal(plans.checkPlan({}).conforms, false);
       const claims = {id: null, protocol: '0.2', status: 'pending', errorCodes: [{repository: 'acme/app', registry: 'errors.md', codes: [100, '100', 'INPUT_INVALID']}]};
       assert.deepEqual(plans.findErrorCodeOverlaps([{...claims, directory: 'a'}, {...claims, directory: 'b', errorCodes: [{repository: 'acme/app', registry: 'errors.md', codes: ['100']}]}]), [{repository: 'acme/app', registry: 'errors.md', code: '100', plans: [{directory: 'a', id: null}, {directory: 'b', id: null}]}]);
@@ -183,12 +187,17 @@ export const verifyPackedConsumer = async (
 
       await writeFile(
         join(directory, 'types.mts'),
-        `import { parsePlan, inspectPlan, createPlan, updatePlan, fingerprintPlan, preparePlanUpdate, preparePlanDocumentWrite, writePlanDocument, removeMilestones, withPlanDocumentLocks, findErrorCodeOverlaps, type IErrorCode, type IErrorCodeDeclaration, type IOverlapPlanReference, type IErrorCodeOverlap, type IOverlapPlan, type IPreparedPlanEdit, type IAssignedMilestoneId, type IPlanDocumentWrite, type IPlanDocumentWriteResult, type IRemoveMilestones, type IRemoveMilestonesResult, type IPlanUpdate, type IPlanCreation, type IParsedPlan, type IPlanInspection, type IDiagnostic, type ISourceSpan, type IHeadingSection, type IPlanFingerprint, type IInspectPlanOptions, type IPlanFingerprintOptions, type IDelivery, type IPlanStatus, type IProgress } from 'jg-plans';
+        `import { parsePlan, inspectPlan, createPlan, updatePlan, fingerprintPlan, preparePlanUpdate, preparePlanDocumentWrite, writePlanDocument, removeMilestones, withPlanDocumentLocks, findErrorCodeOverlaps, type IErrorCode, type IErrorCodeDeclaration, type IOverlapPlanReference, type IErrorCodeOverlap, type IOverlapPlan, type IPreparedPlanEdit, type IAssignedMilestoneId, type IPlanDocumentWrite, type IPlanDocumentWriteResult, type IRemoveMilestones, type IRemoveMilestonesResult, type IPlanUpdate, type IPlanCreation, type IParsedPlan, type IPlanInspection, type IDiagnostic, type ISourceSpan, type IHeadingSection, type IPlanFingerprint, type IInspectPlanOptions, type IPlanFingerprintOptions, type IDelivery, type IPlanStatus, type IProgress, type ICriterionRetirementStatus, type IRetiredCriterion, type IRetiredCriterionDefinition } from 'jg-plans';
 const plan: IParsedPlan = parsePlan('# Work');
 const name: string | null = plan.name;
 const delivery: IDelivery = {'acme/app': 'main'};
 const status: IPlanStatus = 'delivered';
 const progress: IProgress = 'done';
+const disposition: ICriterionRetirementStatus = 'cancelled';
+const retiredDefinitions: IRetiredCriterionDefinition[] | undefined = plan.retiredCriteria;
+const retired: IRetiredCriterion = {
+  id: 'AC-01', text: 'Earlier', status: disposition, location: {offset: 0, line: 1, column: 1},
+};
 const code: IErrorCode = 'INPUT_INVALID';
 const declaration: IErrorCodeDeclaration = {repository: 'acme/app', registry: 'errors.md', codes: [100, code]};
 const reference: IOverlapPlanReference = {directory: 'example', id: 'custom'};
@@ -212,7 +221,7 @@ const removed: IRemoveMilestonesResult = await removeMilestones(created.director
 const locked: number = await withPlanDocumentLocks(created.directory, ['milestones', 'plan'], () => 1);
 const declared: IOverlapPlan = {directory: created.directory, id: null, protocol: '0.2', status: 'pending', errorCodes: [{repository: 'acme/app', registry: 'errors.md', codes: [1, 'INPUT_INVALID']}]};
 const overlaps: IErrorCodeOverlap[] = findErrorCodeOverlaps([declared, {...declared, directory: 'other'}]);
-void [delivery, status, progress, name, declaration, reference, inspection, overlaps, diagnostics, changed, fingerprint, preamble, sections, inspectOptions, narrow, assignments, written, removed, locked];\n`,
+void [delivery, status, progress, retiredDefinitions, retired, name, declaration, reference, inspection, overlaps, diagnostics, changed, fingerprint, preamble, sections, inspectOptions, narrow, assignments, written, removed, locked];\n`,
       );
       const require = createRequire(import.meta.url);
       const typecheck = await runProcess({

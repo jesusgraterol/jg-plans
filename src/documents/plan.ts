@@ -138,7 +138,11 @@ export const parsePlan = (source: string): IParsedPlan => {
       );
   }
   result.name = result.metadata.id?.replace(/^\d+_([a-z0-9]+(?:-[a-z0-9]+)*)$/, '$1') ?? null;
-  result.criteria = readCriteria(lines);
+  const { definitions, diagnostics: criterionDiagnostics } = readCriteria(lines);
+  for (const definition of definitions) {
+    if ('status' in definition) (result.retiredCriteria ??= []).push(definition);
+    else result.criteria.push(definition);
+  }
   const { status } = result.metadata;
   if (status !== undefined && !PlanStatusSchema.safeParse(status).success)
     result.diagnostics.push(
@@ -149,7 +153,8 @@ export const parsePlan = (source: string): IParsedPlan => {
         statusLocation,
       ),
     );
-  for (const item of checkDefinitions(result.criteria)) result.diagnostics.push(item);
+  for (const item of criterionDiagnostics) result.diagnostics.push(item);
+  for (const item of checkDefinitions(definitions)) result.diagnostics.push(item);
   const raw = result.rawMetadata;
   if (
     document &&

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Add optional cancelled and superseded criteria with free-text notes to provisional protocol 0.2. CLI schema 3 and active progress retain their existing fields.
+- Reserve the `AC-NN (status):` qualifier and the final indented `**Note:**` marker on retired criteria. Older readers omit marked criteria, and milestone coverage names only active criteria.
+
 ## 0.6.3 — package qualification tooling
 
 - Use the shared npm archive checker and isolated packed consumer for release verification. Protocol 0.2 and CLI schema 3 remain unchanged.

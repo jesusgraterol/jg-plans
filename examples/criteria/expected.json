@@ -49,5 +49,18 @@
       "progress": "in progress"
     }
   ],
+  "retiredCriteria": [
+    {
+      "id": "AC-05",
+      "text": "Notify the search team about every empty result.",
+      "status": "cancelled"
+    },
+    {
+      "id": "AC-06",
+      "text": "Show a separate link to reset the search.",
+      "status": "superseded",
+      "note": "replaced by AC-02"
+    }
+  ],
   "diagnostics": []
 }

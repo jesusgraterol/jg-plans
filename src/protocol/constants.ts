@@ -10,6 +10,9 @@ export const PROGRESS_VALUES = ['pending', 'in progress', 'done'] as const;
 // delivery completes the plan lifecycle, independently of implementation progress
 export const PLAN_STATUS_VALUES = [...PROGRESS_VALUES, 'delivered'] as const;
 
+// explicit dispositions for criteria that leave scope
+export const CRITERION_RETIREMENT_STATUS_VALUES = ['cancelled', 'superseded'] as const;
+
 // the priorities a 0.2 plan can declare
 export const PRIORITY_VALUES = ['low', 'medium', 'high', 'hotfix'] as const;
 

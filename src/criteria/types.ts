@@ -1,5 +1,6 @@
 import type { ISourceSpan } from '../documents/index.ts';
 import type {
+  ICriterionRetirementStatus,
   IDiagnostic,
   IProgress,
   IProtocolVersion,
@@ -15,6 +16,18 @@ export type ICriterion = {
   range: ISourceSpan;
 };
 
+// a retired definition retains the same source observations as an active definition
+export type IRetiredCriterionDefinition = ICriterion & {
+  status: ICriterionRetirementStatus;
+  note?: string;
+};
+
+// a retired criterion with a valid, authoritative ID
+export type IRetiredCriterion = Pick<
+  IRetiredCriterionDefinition,
+  'text' | 'location' | 'status' | 'note'
+> & { id: string };
+
 // a valid criterion with the milestones that cover it and its derived progress
 export type ICriterionCoverage = {
   id: string;
@@ -28,5 +41,6 @@ export type ICriterionCoverage = {
 export type ICriteriaObservation = {
   protocol: IProtocolVersion;
   criteria: ICriterionCoverage[];
+  retiredCriteria?: IRetiredCriterion[];
   diagnostics: IDiagnostic[];
 };

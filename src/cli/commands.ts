@@ -74,6 +74,7 @@ const projectInspection = (inspection: IPlanInspection, includeBody: boolean): o
             sections: planValue.sections,
             protocol: planValue.protocol,
             criteria: planValue.criteria,
+            ...(planValue.retiredCriteria ? { retiredCriteria: planValue.retiredCriteria } : {}),
             ...(includeBody ? { source: planValue.source, body: planValue.body } : {}),
           }
         : {}),
@@ -101,7 +102,13 @@ const projectInspection = (inspection: IPlanInspection, includeBody: boolean): o
     },
     // the envelope already carries the criteria diagnostics
     criteria: inspection.criteria
-      ? { protocol: inspection.criteria.protocol, criteria: inspection.criteria.criteria }
+      ? {
+          protocol: inspection.criteria.protocol,
+          criteria: inspection.criteria.criteria,
+          ...(inspection.criteria.retiredCriteria
+            ? { retiredCriteria: inspection.criteria.retiredCriteria }
+            : {}),
+        }
       : null,
   };
 };

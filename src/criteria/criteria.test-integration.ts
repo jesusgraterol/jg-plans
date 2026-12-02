@@ -71,7 +71,11 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
         diagnostics: { code: string; document: string; location?: { line: number } }[];
         data: {
           plan: { name: string | null; metadata: Record<string, unknown> };
-          criteria: { protocol: string; criteria: Record<string, unknown>[] };
+          criteria: {
+            protocol: string;
+            criteria: Record<string, unknown>[];
+            retiredCriteria?: Record<string, unknown>[];
+          };
         };
       }) => ({
         protocol: envelope.data.criteria.protocol,
@@ -88,6 +92,14 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
           milestones,
           progress,
         })),
+        retiredCriteria: envelope.data.criteria.retiredCriteria?.map(
+          ({ id, text, status, note }) => ({
+            id,
+            text,
+            status,
+            ...(note === undefined ? {} : { note }),
+          }),
+        ),
         diagnostics: envelope.diagnostics
           .map(({ code, document, location }) => ({ code, document, line: location?.line }))
           .sort(byDocumentAndLine),
@@ -97,6 +109,7 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
         name: expected.name,
         metadata: expected.metadata ?? {},
         criteria: expected.criteria,
+        retiredCriteria: expected.retiredCriteria,
         diagnostics: [...expected.diagnostics].sort(byDocumentAndLine),
       };
       expect(check.exitCode).toBe(expected.conforms ? 0 : 1);
