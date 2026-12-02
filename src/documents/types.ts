@@ -1,6 +1,7 @@
 import type { ICriterion, IRetiredCriterionDefinition } from '../criteria/index.ts';
 import type {
   IDiagnostic,
+  IMilestoneSize,
   IPlanMetadata,
   IPlanScopeMetadata,
   IProtocolVersion,
@@ -67,6 +68,9 @@ export type IMilestone = {
   // valid, distinct IDs from the first coverage line, or null when the milestone has none
   criteria: string[] | null;
   criteriaMarkers: IMarker[];
+  // a valid first size and all size marker observations, when present
+  size?: IMilestoneSize;
+  sizeMarkers?: IMarker[];
 };
 
 export type IOverviewRow = {

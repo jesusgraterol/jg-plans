@@ -129,6 +129,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(markdown).toContainText('replaced by AC-02');
       await expect(observation).toContainText('"retiredCriteria"');
       await expect(observation).toContainText('"note": "replaced by AC-02"');
+      await criteria.getByRole('tab', { name: 'milestones.md', exact: true }).click();
+      const sizedMilestones = criteria.getByRole('tabpanel', {
+        name: 'milestones.md',
+        exact: true,
+      });
+      await expect(
+        sizedMilestones.getByRole('region', { name: 'milestones.md source', exact: true }),
+      ).toContainText('**Size:** M');
+      await expect(
+        sizedMilestones.getByRole('region', { name: 'Structured observation source', exact: true }),
+      ).toContainText('"size": "M"');
       await expectNoHorizontalOverflow(page);
       expect(
         (

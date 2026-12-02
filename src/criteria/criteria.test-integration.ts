@@ -71,6 +71,7 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
         diagnostics: { code: string; document: string; location?: { line: number } }[];
         data: {
           plan: { name: string | null; metadata: Record<string, unknown> };
+          milestones: { milestones: { ordinal: number | null; size?: string }[] };
           criteria: {
             protocol: string;
             criteria: Record<string, unknown>[];
@@ -100,6 +101,9 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
             ...(note === undefined ? {} : { note }),
           }),
         ),
+        milestoneSizes: envelope.data.milestones.milestones.flatMap(({ ordinal, size }) =>
+          size === undefined ? [] : [{ ordinal, size }],
+        ),
         diagnostics: envelope.diagnostics
           .map(({ code, document, location }) => ({ code, document, line: location?.line }))
           .sort(byDocumentAndLine),
@@ -110,6 +114,7 @@ describe('shipped criteria examples', { tags: ['full'] }, () => {
         metadata: expected.metadata ?? {},
         criteria: expected.criteria,
         retiredCriteria: expected.retiredCriteria,
+        milestoneSizes: expected.milestoneSizes ?? [],
         diagnostics: [...expected.diagnostics].sort(byDocumentAndLine),
       };
       expect(check.exitCode).toBe(expected.conforms ? 0 : 1);
@@ -144,7 +149,7 @@ describe('writing protocol 0.2 documents', () => {
     ]);
   });
 
-  it('keeps coverage lines in place when missing milestone IDs are assigned', async ({
+  it('keeps coverage and size lines in place when missing milestone IDs are assigned', async ({
     cli: { fixture, run },
   }) => {
     const root = await fixture();
@@ -163,18 +168,20 @@ describe('writing protocol 0.2 documents', () => {
         expectedSha256: null,
         assignMissingIds: true,
         source:
-          '## Milestone 1: First\n**Status:** pending\n**Acceptance criteria:** AC-01\n\n## Milestone 2: Second\n**Status:** pending\n**Acceptance criteria:** AC-02\n',
+          '## Milestone 1: First\n**Status:** pending\n**Acceptance criteria:** AC-01\n**Size:** XS\n\n## Milestone 2: Second\n**Status:** pending\n**Acceptance criteria:** AC-02\n',
       }),
     );
     expect(written.exitCode).toBe(0);
     expect(written.envelope.data.assignedMilestoneIds).toHaveLength(2);
     const source = await readFile(join(directory, 'milestones.md'), 'utf8');
     expect(source).toMatch(
-      /\*\*Status:\*\* pending\n\*\*Milestone ID:\*\* [0-9a-f-]{36}\n\*\*Acceptance criteria:\*\* AC-01\n/,
+      /\*\*Status:\*\* pending\n\*\*Milestone ID:\*\* [0-9a-f-]{36}\n\*\*Acceptance criteria:\*\* AC-01\n\*\*Size:\*\* XS\n/,
     );
     const checked = await run(['check', '--directory', directory]);
     expect(checked.exitCode).toBe(0);
     expect(checked.envelope.diagnostics).toStrictEqual([]);
+    expect(checked.envelope.data.milestones.milestones[0].size).toBe('XS');
+    expect(checked.envelope.data.milestones.milestones[1]).not.toHaveProperty('size');
     expect(
       checked.envelope.data.criteria.criteria.map(
         (criterion: { id: string; milestones: { ordinal: number }[] }) => [

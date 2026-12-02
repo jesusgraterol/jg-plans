@@ -2,7 +2,7 @@
 
 Protocol 0.2 provides ordinary documents and deterministic operations. Consumers decide scope, authority, approval, progress semantics, retention, and reconciliation. A hash or checker result grants no permission.
 
-Applications that show plans read active criteria, covering milestones, and progress through `observeCriteria` or the `criteria` observation of inspect. Optional `retiredCriteria` contains retired criteria and any notes. Active lists still support existing progress counts. The shipped criteria examples state their expected results in expected.json, so an integration can test that it reads them the same way.
+Applications that show plans read active criteria, covering milestones, and progress through `observeCriteria` or the `criteria` observation of inspect. Optional `retiredCriteria` contains retired criteria and any notes. Active lists still support existing progress counts. Parsed milestone entries expose the optional recorded size and its raw marker observations. The shipped criteria examples state their expected results in expected.json, so an integration can test that it reads them the same way.
 
 ## Skills: explicit runtime and freshness policy
 

@@ -185,6 +185,7 @@ export const runCli = async (args: string[]): Promise<number> => {
                 id: entry.id,
                 status: entry.status,
                 location: entry.location,
+                ...(entry.size === undefined ? {} : { size: entry.size }),
               })),
             }
           : null,

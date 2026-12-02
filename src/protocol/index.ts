@@ -2,6 +2,7 @@ export {
   CORE_METADATA_KEYS,
   DEFAULT_MAX_BYTES,
   CRITERION_RETIREMENT_STATUS_VALUES,
+  MILESTONE_SIZE_VALUES,
   PRIORITY_VALUES,
   PROGRESS_VALUES,
   PLAN_STATUS_VALUES,
@@ -12,6 +13,7 @@ export {
 export {
   CriterionIdSchema,
   CriterionRetirementStatusSchema,
+  MilestoneSizeSchema,
   DiagnosticSchema,
   ErrorCodeSchema,
   ErrorCodeDeclarationSchema,
@@ -34,6 +36,7 @@ export {
 } from './types.ts';
 export type {
   ICriterionRetirementStatus,
+  IMilestoneSize,
   IDiagnostic,
   IErrorCode,
   IErrorCodeDeclaration,

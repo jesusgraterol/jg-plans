@@ -13,6 +13,9 @@ export const PLAN_STATUS_VALUES = [...PROGRESS_VALUES, 'delivered'] as const;
 // explicit dispositions for criteria that leave scope
 export const CRITERION_RETIREMENT_STATUS_VALUES = ['cancelled', 'superseded'] as const;
 
+// optional milestone size labels
+export const MILESTONE_SIZE_VALUES = ['XS', 'S', 'M', 'L', 'XL'] as const;
+
 // the priorities a 0.2 plan can declare
 export const PRIORITY_VALUES = ['low', 'medium', 'high', 'hotfix'] as const;
 

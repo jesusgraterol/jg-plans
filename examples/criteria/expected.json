@@ -62,5 +62,6 @@
       "note": "replaced by AC-02"
     }
   ],
+  "milestoneSizes": [{ "ordinal": 1, "size": "M" }],
   "diagnostics": []
 }

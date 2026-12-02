@@ -43,6 +43,44 @@ const it = baseIt.extend('cli', ({ signal }, { onCleanup }) => {
 });
 
 describe('compiled CLI read contract', () => {
+  it('returns optional sizes on create and inspect and preserves a marker during a guarded status edit', async ({
+    cli: { fixture, run },
+  }) => {
+    const root = await fixture();
+    const milestones =
+      '## Milestone 1: Work\r\n**Status:** pending\r\n**Acceptance criteria:** AC-01\r\n**Size:** M  \r\n';
+    const created = await run(
+      ['create', '--slug', 'milestone-size', '--root', root, '--input', '-', '--json'],
+      JSON.stringify({ body: '- AC-01: Keep working.', metadata: { delivery: {} }, milestones }),
+    );
+    expect(created.exitCode).toBe(0);
+    const { data } = JSON.parse(created.stdout);
+    expect(data.milestones.milestones[0].size).toBe('M');
+    expect(data.milestones.milestones[0]).not.toHaveProperty('sizeMarkers');
+    const directory = data.directory;
+    const updated = await run(
+      ['update', '--directory', directory, '--input', '-', '--json'],
+      JSON.stringify({
+        document: 'milestones',
+        expectedSha256: data.milestones.sha256,
+        changes: [{ select: { ordinal: 1 }, set: { status: 'done' } }],
+      }),
+    );
+    expect(updated.exitCode).toBe(0);
+    const inspected = await run(['inspect', '--directory', directory, '--include-body', '--json']);
+    expect(inspected.exitCode).toBe(0);
+    const envelope = JSON.parse(inspected.stdout);
+    expect(envelope.schemaVersion).toBe(3);
+    expect(envelope.data.milestones.source).toBe(milestones.replace('pending', 'done'));
+    const entry = envelope.data.milestones.milestones[0];
+    expect(entry.size).toBe('M');
+    expect(entry.sizeMarkers).toMatchObject([{ value: 'M', location: { line: 4 } }]);
+    expect(envelope.data.criteria.criteria[0].progress).toBe('done');
+    const checked = await run(['check', '--directory', directory, '--json']);
+    expect(checked.exitCode).toBe(0);
+    expect(JSON.parse(checked.stdout).data.milestones.milestones[0].size).toBe('M');
+  });
+
   it('reports retired definitions and preserves their bytes during guarded metadata edits', async ({
     cli: { fixture, run },
   }) => {

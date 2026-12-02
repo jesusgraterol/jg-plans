@@ -161,6 +161,7 @@ A plan does not need milestones. When reviewable units are useful, put them in m
 **Status:** pending
 **Milestone ID:** 5a148c73-7d38-4a2f-9c0f-903d93b9b764
 **Acceptance criteria:** AC-01, AC-02
+**Size:** M
 
 Describe the work, evidence, and review checkpoint.
 ```
@@ -168,6 +169,8 @@ Describe the work, evidence, and review checkpoint.
 Preferred writers use positive numbered headings in document order. The status marker is the first nonblank line after its heading. An optional milestone ID marker is the immediately following line after status, without a blank line between the two markers. New marker insertion uses that placement.
 
 The status marker is the authoritative progress observation. In a 0.2 plan, every milestone status is `pending`, `in progress`, or `done`. A stable UUID milestone ID is recommended when identity across revisions matters; it is optional. Readers retain unrecognized status and ID text and diagnose incompatible values instead of discarding the entry.
+
+An optional `**Size:**` marker records one supplied value, `XS`, `S`, `M`, `L`, or `XL`. Readers trim surrounding whitespace and match the value case-sensitively. Writers put the size immediately after coverage, or after the ID when coverage is absent, or after status when neither is present. Readers observe size marker lines anywhere in a milestone outside fenced code. Keep all raw marker values and use the first marker's value as the typed size when valid, even if placement or duplication is diagnosed. The exact size marker is reserved in provisional 0.2. Earlier readers treat it as milestone prose.
 
 Ignore headings and marker-like text inside fenced code. Diagnose duplicate ordinals, duplicate IDs, missing status lines, misplaced markers, and ambiguous structures while retaining unrelated readable entries. Gaps or partly deleted sequences do not recreate deleted milestones or establish completion.
 
@@ -220,27 +223,30 @@ An overlap is advisory. Choosing other codes, or deciding that plans may share a
 
 Readers retain metadata/framing, YAML, encoding, milestone structure, and overview diagnostics. The following current-protocol rules also apply, including to unversioned plans. Each is an error. Messages describe the issue without quoting document text.
 
-| Code                       | Document           | Reported when                                                                                      |
-| -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
-| NO_CRITERIA                | plan               | The plan defines no active criterion.                                                              |
-| INVALID_CRITERION_STATUS   | plan               | A supplied qualifier is neither `cancelled` nor `superseded`.                                      |
-| INVALID_CRITERION_ID       | plan               | A definition's ID is not valid, such as `AC-1` or `AC-001`.                                        |
-| DUPLICATE_CRITERION        | plan               | An ID is defined more than once; reported at each later definition.                                |
-| EMPTY_CRITERION            | plan               | A definition has no text.                                                                          |
-| INVALID_STATUS             | plan or milestones | A plan status is outside its four values, or a milestone status outside its three progress values. |
-| INVALID_CRITERIA_MARKER    | milestones         | A coverage line is empty, names an invalid ID, or repeats an ID.                                   |
-| DUPLICATE_CRITERIA_MARKER  | milestones         | A milestone has more than one coverage line.                                                       |
-| MISPLACED_CRITERIA_MARKER  | milestones         | A coverage line is not directly after the ID line, or the status line.                             |
-| RETIRED_CRITERION_COVERAGE | milestones         | A coverage line names a retired criterion.                                                         |
-| UNKNOWN_CRITERION          | milestones         | A coverage line names an ID the plan doesn't define.                                               |
-| UNASSIGNED_CRITERION       | plan               | milestones.md exists and no milestone covers the criterion.                                        |
-| INVALID_DELIVERY           | plan               | Delivery is malformed or does not match declared repositories.                                     |
-| INVALID_PRIORITY           | plan               | The `priority` field is not `low`, `medium`, `high`, or `hotfix`.                                  |
-| INVALID_REPOSITORIES       | plan               | The `repositories` field is not a nonempty list of unique identifiers.                             |
-| INVALID_ERROR_CODES        | plan               | The `error_codes` field is not a list of valid entries.                                            |
-| UNSUPPORTED_PROTOCOL       | plan               | An explicit string protocol version is unsupported.                                                |
+| Code                       | Document           | Reported when                                                                                                                                |
+| -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| NO_CRITERIA                | plan               | The plan defines no active criterion.                                                                                                        |
+| INVALID_MILESTONE_SIZE     | milestones         | A size marker is empty or outside the five allowed values.                                                                                   |
+| DUPLICATE_MILESTONE_SIZE   | milestones         | A milestone has more than one size marker, reported at each later marker.                                                                    |
+| MISPLACED_MILESTONE_SIZE   | milestones         | The first size marker does not directly follow the last of the coverage, ID, and status lines that is present in the preferred marker order. |
+| INVALID_CRITERION_STATUS   | plan               | A supplied qualifier is neither `cancelled` nor `superseded`.                                                                                |
+| INVALID_CRITERION_ID       | plan               | A definition's ID is not valid, such as `AC-1` or `AC-001`.                                                                                  |
+| DUPLICATE_CRITERION        | plan               | An ID is defined more than once; reported at each later definition.                                                                          |
+| EMPTY_CRITERION            | plan               | A definition has no text.                                                                                                                    |
+| INVALID_STATUS             | plan or milestones | A plan status is outside its four values, or a milestone status outside its three progress values.                                           |
+| INVALID_CRITERIA_MARKER    | milestones         | A coverage line is empty, names an invalid ID, or repeats an ID.                                                                             |
+| DUPLICATE_CRITERIA_MARKER  | milestones         | A milestone has more than one coverage line.                                                                                                 |
+| MISPLACED_CRITERIA_MARKER  | milestones         | A coverage line is not directly after the ID line, or the status line.                                                                       |
+| RETIRED_CRITERION_COVERAGE | milestones         | A coverage line names a retired criterion.                                                                                                   |
+| UNKNOWN_CRITERION          | milestones         | A coverage line names an ID the plan doesn't define.                                                                                         |
+| UNASSIGNED_CRITERION       | plan               | milestones.md exists and no milestone covers the criterion.                                                                                  |
+| INVALID_DELIVERY           | plan               | Delivery is malformed or does not match declared repositories.                                                                               |
+| INVALID_PRIORITY           | plan               | The `priority` field is not `low`, `medium`, `high`, or `hotfix`.                                                                            |
+| INVALID_REPOSITORIES       | plan               | The `repositories` field is not a nonempty list of unique identifiers.                                                                       |
+| INVALID_ERROR_CODES        | plan               | The `error_codes` field is not a list of valid entries.                                                                                      |
+| UNSUPPORTED_PROTOCOL       | plan               | An explicit string protocol version is unsupported.                                                                                          |
 
-Each diagnostic points at the line it concerns: the definition, the coverage line, the status field or marker, or the value of the optional field. A check of plan.md alone reports the plan rules. The milestone and coverage rules need both documents. An explicit check fails on any of these errors; inspection reports them without failing.
+Each diagnostic points at the line it concerns: the definition, the coverage line, the status field or marker, or the value of the optional field. A check of a single document reports its own rules. Coverage and derived milestone progress require both documents. An explicit check fails on any of these errors; inspection reports them without failing.
 
 ## Source observations
 
