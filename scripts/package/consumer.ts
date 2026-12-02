@@ -80,16 +80,21 @@ export const verifyPackedConsumer = async (
       );
     }
   }
+  // resolve pnpm before switching to the isolated project, then pass its entry with canonical casing
+  const pnpm = resolvePackageManagerCommand([], { packageManager: 'pnpm', cwd: packageRoot });
+  const consumerEnv = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) =>
+        !['npm_config_userconfig', 'npm_config_cache', 'npm_execpath'].includes(key.toLowerCase()),
+    ),
+  );
+  consumerEnv.npm_execpath = pnpm.args[0] ?? pnpm.command;
   return withPackedConsumer(
     {
       packageManager: 'pnpm',
       tarballs: [archivePath],
       ...cancellation,
-      env: Object.fromEntries(
-        Object.entries(process.env).filter(
-          ([key]) => !['npm_config_userconfig', 'npm_config_cache'].includes(key.toLowerCase()),
-        ),
-      ),
+      env: consumerEnv,
       prepare: async ({ directory, env }) => {
         env.NPM_CONFIG_USERCONFIG = join(directory, 'empty.npmrc');
         env.NPM_CONFIG_CACHE = join(directory, 'npm-cache');
@@ -257,7 +262,7 @@ void [delivery, status, progress, retiredDefinitions, retired, milestoneSize, na
         ...cancellation,
         ...resolvePackageManagerCommand(
           ['exec', 'jg-plans', 'inspect', '--directory', join(directory, 'absent'), '--json'],
-          { packageManager: 'pnpm', cwd: directory },
+          { packageManager: 'pnpm', cwd: directory, env },
         ),
         cwd: directory,
         env,
@@ -285,6 +290,7 @@ void [delivery, status, progress, retiredDefinitions, retired, milestoneSize, na
           ...resolvePackageManagerCommand(['exec', 'jg-plans', ...args, '--json'], {
             packageManager: 'pnpm',
             cwd: directory,
+            env,
           }),
           cwd: directory,
           env,
