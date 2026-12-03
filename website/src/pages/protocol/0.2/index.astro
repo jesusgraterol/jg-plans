@@ -35,41 +35,38 @@ const milestone = milestones.slice(0, milestones.indexOf('\n## Milestone 2') + 1
         criterion progress ↓
       </a>
     </div>
-    <section class="grid min-w-0 gap-6 xl:grid-cols-2" aria-labelledby="spec-criteria-glance">
-      <div>
-        <h2 id="spec-criteria-glance" class="text-2xl font-semibold tracking-tight">
-          Say what done means.
-        </h2>
-        <p class="mt-3 text-muted">
-          A 0.2 plan names its requirements once, with IDs that people, skills, and apps share.
-        </p>
-        <dl class="mt-5 grid gap-3 text-sm">
-          {[
-            [
-              'protocol: "0.2"',
-              'Declares the current version; unversioned text uses the same rules',
-            ],
-            ['- AC-01: …', 'One testable requirement with a stable ID'],
-            ['**Acceptance criteria:**', 'The criteria a milestone delivers'],
-            [
-              'pending / in progress / done / delivered',
-              'Plan status; milestones and criteria keep three progress values',
-            ],
-          ].map(([name, text]) => (
-            <div class="border-t border-border pt-3">
-              <dt class="font-mono font-semibold wrap-anywhere">{name}</dt>
-              <dd class="mt-1 text-muted">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <div class="min-w-0">
+    <section class="min-w-0" aria-labelledby="spec-criteria-glance">
+      <h2 id="spec-criteria-glance" class="text-2xl font-semibold tracking-tight">
+        Say what done means.
+      </h2>
+      <p class="mt-3 text-muted">
+        A 0.2 plan names its requirements once, with IDs that people, skills, and apps share.
+      </p>
+      <dl class="mt-5 grid gap-3 text-sm sm:grid-cols-2 sm:gap-x-6">
+        {[
+          ['protocol: "0.2"', 'Declares the current version; unversioned text uses the same rules'],
+          ['- AC-01: …', 'One testable requirement with a stable ID'],
+          ['**Acceptance criteria:**', 'The criteria a milestone delivers'],
+          [
+            'pending / in progress / done / delivered',
+            'Plan status; milestones and criteria keep three progress values',
+          ],
+        ].map(([name, text]) => (
+          <div class="border-t border-border pt-3">
+            <dt class="font-mono font-semibold wrap-anywhere">{name}</dt>
+            <dd class="mt-1 text-muted">{text}</dd>
+          </div>
+        ))}
+      </dl>
+      <div class="mt-5 min-w-0">
         <CodeBlock
+          ariaLabel="Plan Markdown example"
           copyDisplay="icon"
+          maxHeight="23rem"
           overflow="wrap"
           code={criteria}
           lang="markdown"
-          title="plan.md · criteria under any heading"
+          title="plan.md · criteria example"
         />
       </div>
     </section>
