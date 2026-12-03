@@ -72,6 +72,50 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const width of [320, 1280]) {
+    test(`${colorScheme} ${width}px: protocol example uses the reading column and keeps its full source copyable`, async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/protocol/0.2/');
+      await waitForPageAssets(page);
+
+      const guide = page.getByRole('region', { name: 'Say what done means.', exact: true });
+      const example = guide.getByRole('figure');
+      const definitions = (await guide.locator('dl').boundingBox())!;
+      const exampleBox = (await example.boundingBox())!;
+      expect(exampleBox.y).toBeGreaterThanOrEqual(definitions.y + definitions.height);
+      expect(exampleBox.width).toBeCloseTo((await guide.boundingBox())!.width, 0);
+
+      const source = example.getByRole('region', { name: 'Plan Markdown example', exact: true });
+      await expect(source).toHaveCSS('max-height', '368px');
+      await expect(source).toHaveCSS('white-space', 'pre-wrap');
+      await source.focus();
+      await expect(source).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('End');
+      await expect.poll(() => source.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+      const copy = example.getByRole('button');
+      await expect(copy).toHaveAccessibleName('Copy code');
+      await copy.press('Enter');
+      await expect(copy).toHaveAttribute('data-copy-state', 'success');
+      const response = await page.request.get('/downloads/examples/criteria/plan.md');
+      expect(response.status()).toBe(200);
+      const plan = await response.text();
+      const notes = plan.indexOf('\n## Notes for reviewers');
+      expect(notes).toBeGreaterThan(0);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        plan.slice(0, notes + 1),
+      );
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+}
+
 test.describe('documentation without JavaScript', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 900 } });
   for (const colorScheme of ['light', 'dark'] as const) {
